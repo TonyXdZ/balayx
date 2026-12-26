@@ -6,6 +6,8 @@
 
 <p align="center">A fast disk space scanner and cleaner for Ubuntu, written in Rust.</p>
 
+**Website:** https://tonyxdz.github.io/balayx/
+
 ![Balayx window](docs/screenshot.png)
 
 ## Features

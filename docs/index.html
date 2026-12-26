@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balayx: Fast Ubuntu Disk Cleaner and Disk Space Analyzer</title>
+<meta name="description" content="Balayx scans your whole Ubuntu drive in seconds, explains system folders and safely clears caches, big files and unused data. Free up disk space without guesswork.">
+<link rel="canonical" href="https://tonyxdz.github.io/balayx/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#170c1b">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Balayx">
+<meta property="og:title" content="Balayx: Fast Ubuntu Disk Cleaner">
+<meta property="og:description" content="Find the bloat, understand it and clean it safely. A fast disk space analyzer and cleaner for Ubuntu, written in Rust.">
+<meta property="og:url" content="https://tonyxdz.github.io/balayx/">
+<meta property="og:image" content="https://tonyxdz.github.io/balayx/img/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Balayx logo: an orange broom sweeping an X on a dark plum tile">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Balayx: Fast Ubuntu Disk Cleaner">
+<meta name="twitter:description" content="Find the bloat, understand it and clean it safely. Written in Rust.">
+<meta name="twitter:image" content="https://tonyxdz.github.io/balayx/img/og-image.png">
+
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="style.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Balayx",
+      "alternateName": "Balayx disk cleaner",
+      "description": "A fast disk space analyzer and cleaner for Ubuntu. It scans the drive, explains system folders and safely cleans caches, big files and unused data.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Ubuntu Linux",
+      "softwareVersion": "0.1.0",
+      "url": "https://tonyxdz.github.io/balayx/",
+      "image": "https://tonyxdz.github.io/balayx/img/og-image.png",
+      "screenshot": "https://tonyxdz.github.io/balayx/img/screenshot.webp",
+      "downloadUrl": "https://github.com/TonyXdZ/balayx/releases",
+      "codeRepository": "https://github.com/TonyXdZ/balayx",
+      "programmingLanguage": "Rust",
+      "author": { "@type": "Person", "name": "TonyXdZ", "url": "https://github.com/TonyXdZ" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Is Balayx safe to use?", "acceptedAnswer": { "@type": "Answer", "text": "Balayx never deletes anything without showing you a list and asking for confirmation. Known caches are deleted for good, your own files go to the Trash, and system files, hidden settings and standard folders like Documents cannot be selected. It is an early version, so keep backups of anything important." } },
+        { "@type": "Question", "name": "How is Balayx different from Disk Usage Analyzer or ncdu?", "acceptedAnswer": { "@type": "Answer", "text": "Balayx combines a fast parallel scanner with plain-language notes about folders and guided cleaning, so you see what is safe to remove and not only what is big." } },
+        { "@type": "Question", "name": "Does Balayx remove old Snap versions, kernels or logs?", "acceptedAnswer": { "@type": "Answer", "text": "Not by itself. For system-level items it explains what they are and shows the proper command, such as sudo apt autoremove or sudo journalctl --vacuum-size=200M, so you stay in control." } },
+        { "@type": "Question", "name": "Does Balayx need sudo?", "acceptedAnswer": { "@type": "Answer", "text": "No. Run it as your normal user to scan and clean your home folder. Cleaning is switched off when it runs as administrator, to protect other users' files." } },
+        { "@type": "Question", "name": "How does Balayx decide a file is unused?", "acceptedAnswer": { "@type": "Answer", "text": "It looks at the last access and change times that Linux records. These are approximate, so the Unused list is a hint, not a verdict. Check before deleting." } },
+        { "@type": "Question", "name": "Does Balayx work on other Linux distributions?", "acceptedAnswer": { "@type": "Answer", "text": "It is built for Ubuntu. Other Debian-based distributions should work too. On other distributions you can build it from source with Rust, although some hints mention apt." } },
+        { "@type": "Question", "name": "Does Balayx send any data over the internet?", "acceptedAnswer": { "@type": "Answer", "text": "No. Balayx works offline, with no account and no telemetry." } }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div id="progress" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Balayx home"><img src="img/logo-128.webp" width="36" height="36" alt="">Balayx</a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#speed">Speed</a></li>
+        <li><a href="#debloat">Debloat</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="guides/free-up-disk-space-ubuntu.html">Guide</a></li>
+        <li><a href="https://github.com/TonyXdZ/balayx">GitHub</a></li>
+      </ul>
+    </nav>
+    <a class="btn small primary" href="#install">Install</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <canvas id="dust" aria-hidden="true"></canvas>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow"><i></i> Ubuntu disk cleaner and analyzer</span>
+      <h1>Sweep the bloat out of Ubuntu. <span class="grad">Fast.</span></h1>
+      <p class="lead">Balayx scans your whole drive in seconds, tells you what every folder is, and shows you what is safe to clean. Nothing is deleted until you say so.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Install Balayx</a>
+        <a class="btn" href="https://github.com/TonyXdZ/balayx">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/></svg>
+          View on GitHub</a>
+      </div>
+      <ul class="trust">
+        <li>Written in Rust</li>
+        <li>Works offline</li>
+        <li>Confirms before every delete</li>
+      </ul>
+    </div>
+
+    <div class="demo-col">
+      <div class="win" id="demo" role="img" aria-label="Illustration of a Balayx scan: it scans 16 GiB, finds 2.4 GiB of safe caches and cleans them.">
+        <div class="sweep-line"></div>
+        <div class="win-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <img src="img/logo-128.webp" width="18" height="18" alt="">
+          <b>Balayx</b>
+          <button class="replay" id="replay" type="button" tabindex="-1">Replay</button>
+        </div>
+        <div class="stats">
+          <div class="stat s1"><small id="d-files">281,430 files</small><b id="d-size">16.0 GiB</b><small>Scanned</small></div>
+          <div class="stat s2"><small>Safe to clean</small><b id="d-safe">2.4 GiB</b><small>in caches</small></div>
+          <div class="stat s3"><small>Finished in</small><b id="d-time">0.27 s</b><small>everything read</small></div>
+        </div>
+        <div class="rows">
+          <div class="row" style="--w:100%"><span class="fold"></span><div class="meta"><b>usr</b><small>Installed programs and libraries</small></div><div class="sz">7.1 GiB<div class="track"><i></i></div></div></div>
+          <div class="row" style="--w:52%"><span class="fold"></span><div class="meta"><b>opt</b><small>Optional third-party apps</small></div><div class="sz">3.7 GiB<div class="track"><i></i></div></div></div>
+          <div class="row flag" style="--w:34%"><span class="fold"></span><div class="meta"><b>.cache</b><span class="tag g">CACHE</span><small>App caches. Usually rebuilt; close apps first</small></div><div class="sz">2.4 GiB<div class="track"><i></i></div></div></div>
+          <div class="row flag" style="--w:27%"><span class="fold"></span><div class="meta"><b>Downloads</b><span class="tag y">UNUSED</span><small>Old installers often pile up here</small></div><div class="sz">1.9 GiB<div class="track"><i></i></div></div></div>
+          <div class="row" style="--w:13%"><span class="fold"></span><div class="meta"><b>var</b><small>Changing system data: logs, caches</small></div><div class="sz">0.9 GiB<div class="track"><i></i></div></div></div>
+        </div>
+        <div class="win-foot">
+          <span class="status ok" id="d-status">Finished. Found 2.4 GiB you can safely clean.</span>
+          <span class="mini ready" id="d-clean">Clean selected (2.4 GiB)</span>
+        </div>
+        <svg class="broom" viewBox="0 0 130 150" aria-hidden="true">
+          <defs><linearGradient id="bg" x1="0" x2="1"><stop offset="0" stop-color="#ffb25b"/><stop offset="1" stop-color="#f26a2e"/></linearGradient></defs>
+          <rect x="60" y="0" width="10" height="84" rx="5" fill="#ef5f2a"/>
+          <rect x="47" y="78" width="36" height="15" rx="5" fill="#c8431a"/>
+          <path d="M44 93h42l16 54H28z" fill="url(#bg)"/>
+          <path d="M57 100 49 144M65 100v46M73 100l8 44M90 100l8 44M40 100l-6 44" stroke="#ffd7a8" stroke-opacity=".6" stroke-width="2" stroke-linecap="round" fill="none"/>
+        </svg>
+      </div>
+      <p class="demo-note">Illustration in slow motion. Real speed depends on your disk.</p>
+    </div>
+  </div>
+</section>
+
+<section id="speed" class="alt">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">Speed</span>
+      <h2>Built for speed, in Rust</h2>
+      <p>Disk tools that make you wait are tools you stop using. Balayx reads your folders on every CPU core at once and shows results while it is still working.</p>
+    </div>
+    <div class="speed-grid">
+      <div class="card bench reveal">
+        <h3>Whole-drive scan, repeat run</h3>
+        <div class="brow"><span>Balayx</span><div class="bar best" style="--w:44%;--d:.1s"><i>0.24 to 0.29 s</i></div></div>
+        <div class="brow"><span>du</span><div class="bar" style="--w:72%;--d:.25s"><i>0.40 to 0.47 s</i></div></div>
+        <div class="brow"><span>gdu</span><div class="bar" style="--w:100%;--d:.4s"><i>0.56 to 0.65 s</i></div></div>
+        <p class="fine">Scan of the whole drive on a 2-core Ubuntu 24.04 machine, about 281,000 files, files already in cache, 3 runs each (<code>du -sx</code> and <code>gdu -npx</code>). Your numbers will differ: the first scan after a restart is slower for every tool, and the disk type matters. <code>du</code> prints one total, while Balayx builds the full folder tree.</p>
+      </div>
+      <div class="points">
+        <div class="point reveal" style="--d:.05s"><div class="ico"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></div><div><h3>Parallel by design</h3><p>Folders are walked on many threads at once, which is what keeps a busy drive from feeling slow.</p></div></div>
+        <div class="point reveal" style="--d:.15s"><div class="ico"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></div><div><h3>Honest numbers</h3><p>It counts the space files really take, counts hard links once, and never follows symlinks.</p></div></div>
+        <div class="point reveal" style="--d:.25s"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="m3 13 3-8h12l3 8M7 16.5h.01"/></svg></div><div><h3>Stays on one drive</h3><p>It skips <code>/proc</code>, <code>/sys</code>, USB sticks and network shares, so results are quick and relevant.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="debloat">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">Debloat</span>
+      <h2>Debloat Ubuntu without breaking it</h2>
+      <p>Disks fill up quietly. Balayx shows where the space went, explains what each thing is, and only offers to remove what is safe. For system-level items it shows you the right command instead of guessing.</p>
+    </div>
+    <div class="chips reveal" role="group" aria-label="Filter">
+      <button class="chip" type="button" data-f="all" aria-pressed="true">Everything</button>
+      <button class="chip" type="button" data-f="clean" aria-pressed="false">Balayx cleans</button>
+      <button class="chip" type="button" data-f="pick" aria-pressed="false">You pick</button>
+      <button class="chip" type="button" data-f="cmd" aria-pressed="false">Shows the command</button>
+    </div>
+    <div class="bloat reveal" id="bloat">
+      <div class="card item" data-m="clean" style="--i:0"><h3>App caches <span class="mode clean">Balayx cleans</span></h3><p>Browser, thumbnail and tool caches in <code>~/.cache</code> that apps rebuild. Deleted after you confirm.</p></div>
+      <div class="card item" data-m="clean" style="--i:1"><h3>Developer caches <span class="mode clean">Balayx cleans</span></h3><p>npm, Cargo and Gradle download caches that quietly grow to gigabytes.</p></div>
+      <div class="card item" data-m="clean" style="--i:2"><h3>The Trash <span class="mode clean">Balayx cleans</span></h3><p>Space is only freed once the Trash is empty. One button, one confirmation.</p></div>
+      <div class="card item" data-m="pick" style="--i:3"><h3>Forgotten downloads <span class="mode pick">You pick</span></h3><p>Old ISOs and installers in Downloads. You tick them, they move to the Trash.</p></div>
+      <div class="card item" data-m="pick" style="--i:4"><h3>Huge old files <span class="mode pick">You pick</span></h3><p>Videos, backups and archives over 500 MiB, or untouched for 180 days. Both limits are adjustable.</p></div>
+      <div class="card item" data-m="pick" style="--i:5"><h3>node_modules <span class="mode pick">You pick</span></h3><p>Project dependencies you can get back any time with <code>npm install</code>.</p></div>
+      <div class="card item" data-m="cmd" style="--i:6"><h3>APT package cache <span class="mode cmd">Shows the command</span></h3><p>Downloaded packages kept after install.</p><code>sudo apt clean</code></div>
+      <div class="card item" data-m="cmd" style="--i:7"><h3>System logs <span class="mode cmd">Shows the command</span></h3><p>The journal can grow for months unnoticed.</p><code>sudo journalctl --vacuum-size=200M</code></div>
+      <div class="card item" data-m="cmd" style="--i:8"><h3>Old Snap versions <span class="mode cmd">Shows the command</span></h3><p>Snap keeps old revisions of every app.</p><code>sudo snap remove NAME --revision=N</code></div>
+      <div class="card item" data-m="cmd" style="--i:9"><h3>Unused Flatpak runtimes <span class="mode cmd">Shows the command</span></h3><p>Runtimes left behind after apps are removed.</p><code>flatpak uninstall --unused</code></div>
+      <div class="card item" data-m="cmd" style="--i:10"><h3>Docker leftovers <span class="mode cmd">Shows the command</span></h3><p>Stopped containers and dangling images. Review before pruning.</p><code>docker system prune</code></div>
+      <div class="card item" data-m="cmd" style="--i:11"><h3>Old kernels <span class="mode cmd">Shows the command</span></h3><p>Previous kernels stay in <code>/boot</code> after updates.</p><code>sudo apt autoremove --purge</code></div>
+    </div>
+    <p class="legend">Balayx never runs system commands for you. For those items it explains what they are and shows the command to copy. Read the <a href="guides/free-up-disk-space-ubuntu.html">step-by-step guide to freeing disk space on Ubuntu</a>.</p>
+  </div>
+</section>
+
+<section id="features" class="alt">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">Features</span>
+      <h2>Know before you delete</h2>
+      <p>Most disk tools show you what is big. Balayx also tells you what it is, and whether removing it is a good idea.</p>
+    </div>
+    <div class="grid">
+      <div class="card reveal" style="--d:0s"><div class="ico"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Live scanning</h3><p>Watch files, size and time climb as it works. Stop whenever you like.</p></div>
+      <div class="card reveal" style="--d:.06s"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg></div><h3>Folders explained</h3><p>Plain notes on system folders and app data, like <em>/etc: System settings. Never delete.</em></p></div>
+      <div class="card reveal" style="--d:.12s"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></div><h3>Three smart lists</h3><p>Safe caches, big files and unused items, each with a count and the total size.</p></div>
+      <div class="card reveal" style="--d:.18s"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Safe by design</h3><p>A confirmation list every time. Protected paths cannot even be ticked.</p></div>
+      <div class="card reveal" style="--d:.24s"><div class="ico"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></div><h3>Dark and light</h3><p>A modern interface in both themes, with a clear view of how much of each drive is used.</p></div>
+      <div class="card reveal" style="--d:.3s"><div class="ico"><svg viewBox="0 0 24 24"><path d="m4 7 5 5-5 5M12 18h8"/></svg></div><h3>Terminal command</h3><p><code>balayx ~ --days 90</code> prints the same findings in your terminal. It only reports.</p></div>
+      <div class="card reveal" style="--d:.36s"><div class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Private</h3><p>Works offline. No account, no telemetry, nothing leaves your computer.</p></div>
+      <div class="card reveal" style="--d:.42s"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></div><h3>Accurate</h3><p>Real disk usage, hard links counted once, other drives left out.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="safety">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">Safety</span>
+      <h2>Cleaning you can trust</h2>
+      <p>A cleaner is only useful if you are not afraid to press the button. Balayx is strict about what it will touch.</p>
+    </div>
+    <div class="steps">
+      <div class="card step reveal"><span class="verdict v-red">Deleted for good</span><h3>Known caches</h3><p>Only folders apps rebuild on their own. Close your apps first. Balayx lists each one before it deletes.</p></div>
+      <div class="card step reveal" style="--d:.1s"><span class="verdict v-yellow">Moved to Trash</span><h3>Your own files</h3><p>Big and unused files go to the Trash, so you can restore them until you empty it.</p></div>
+      <div class="card step reveal" style="--d:.2s"><span class="verdict v-grey">Cannot be selected</span><h3>Everything important</h3><p>System files, hidden settings, Documents and other standard folders are locked. Cleaning is off when running as administrator.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screenshot" class="alt">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">The app</span>
+      <h2>Clear at a glance</h2>
+    </div>
+    <div class="shot-wrap reveal">
+      <img class="shot" src="img/screenshot.webp" width="1100" height="720" loading="lazy" decoding="async" alt="Balayx window showing scanned folders with sizes, plain-language notes, and cache and unused labels">
+    </div>
+    <p class="caption">A real screenshot, scanning sample files. Move your pointer over it.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">Install</span>
+      <h2>Get Balayx on Ubuntu</h2>
+      <p>For now you build it from source, which takes a few minutes. Ready-to-install packages are planned. Watch the <a href="https://github.com/TonyXdZ/balayx/releases">releases page</a>.</p>
+    </div>
+    <div class="install">
+      <div class="reveal">
+        <h3><span class="num">1</span>Install the build tools</h3>
+        <div class="cmd-box"><button class="copy" type="button">Copy</button><code><span class="p">$ </span>sudo apt update &amp;&amp; sudo apt install -y build-essential curl git
+<span class="p">$ </span>curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</code></div>
+        <p class="note">Accept the default, then open a new terminal.</p>
+      </div>
+      <div class="reveal">
+        <h3><span class="num">2</span>Download and install Balayx</h3>
+        <div class="cmd-box"><button class="copy" type="button">Copy</button><code><span class="p">$ </span>git clone https://github.com/TonyXdZ/balayx.git
+<span class="p">$ </span>cd balayx
+<span class="p">$ </span>./install.sh</code></div>
+      </div>
+      <div class="reveal">
+        <h3><span class="num">3</span>Open it</h3>
+        <p class="note" style="margin-top:0">Press the Super key, type <strong>Balayx</strong> and click it, or run <code>balayx-gui</code>. To remove it later, run <code>./uninstall.sh</code> from the same folder.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="kicker">FAQ</span>
+      <h2>Questions, answered</h2>
+    </div>
+    <div class="faq reveal">
+      <details open><summary>Is Balayx safe to use?</summary><p>Balayx never deletes anything without showing you a list and asking for confirmation. Known caches are deleted for good, your own files go to the Trash, and system files, hidden settings and standard folders like Documents cannot be selected. It is an early version, so keep backups of anything important.</p></details>
+      <details><summary>How is Balayx different from Disk Usage Analyzer or ncdu?</summary><p>Balayx combines a fast parallel scanner with plain-language notes about folders and guided cleaning, so you see what is safe to remove and not only what is big.</p></details>
+      <details><summary>Does Balayx remove old Snap versions, kernels or logs?</summary><p>Not by itself. For system-level items it explains what they are and shows the proper command, such as sudo apt autoremove or sudo journalctl --vacuum-size=200M, so you stay in control.</p></details>
+      <details><summary>Does Balayx need sudo?</summary><p>No. Run it as your normal user to scan and clean your home folder. Cleaning is switched off when it runs as administrator, to protect other users' files.</p></details>
+      <details><summary>How does Balayx decide a file is unused?</summary><p>It looks at the last access and change times that Linux records. These are approximate, so the Unused list is a hint, not a verdict. Check before deleting.</p></details>
+      <details><summary>Does Balayx work on other Linux distributions?</summary><p>It is built for Ubuntu. Other Debian-based distributions should work too. On other distributions you can build it from source with Rust, although some hints mention apt.</p></details>
+      <details><summary>Does Balayx send any data over the internet?</summary><p>No. Balayx works offline, with no account and no telemetry.</p></details>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="band reveal">
+      <h2>Give your disk some <span class="grad">room</span></h2>
+      <p>Scan first, decide later. It takes seconds to see where your space went.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Install Balayx</a>
+        <a class="btn" href="guides/free-up-disk-space-ubuntu.html">Read the cleanup guide</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <strong style="color:var(--text)">Balayx</strong> · A fast disk cleaner for Ubuntu.<br>
+      Not affiliated with Canonical. Ubuntu is a trademark of Canonical Ltd.
+    </div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/TonyXdZ/balayx">GitHub</a>
+      <a href="https://github.com/TonyXdZ/balayx/releases">Releases</a>
+      <a href="https://github.com/TonyXdZ/balayx/issues">Report a problem</a>
+      <a href="guides/free-up-disk-space-ubuntu.html">Cleanup guide</a>
+    </nav>
+  </div>
+</footer>
+<script src="main.js" defer></script>
+</body>
+</html>
